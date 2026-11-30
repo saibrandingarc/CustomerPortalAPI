@@ -116,7 +116,7 @@ namespace CustomerPortalAPI.Controllers
                                     $"Deliverable Link : <a href='https://crm.zoho.com/crm/org668627929/tab/CustomModule22/{deliverableId}'>Zoho Deliverable Link</a><br/>" +
                                     $"Client Notes : {request.Notes}<br/>" +
                                     $"Approval Status : {statusValue}";
-                    await _emailService.SendClientApprovalAsync(statusValue, emailBody, deliverableId);
+                    await _emailService.SendClientApprovalAsync(statusValue, emailBody, deliverableId, request.Company);
                 }
                 catch (Exception ex)
                 {

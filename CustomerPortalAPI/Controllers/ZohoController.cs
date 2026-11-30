@@ -32,6 +32,19 @@ public class ZohoController : ControllerBase
         _auth0Service = auth0Services;
     }
 
+    [HttpPost("zoho/coql")]
+    public async Task<IActionResult> ExecuteCoql([FromBody] ZohoCoqlRequest? request)
+    {
+        var apiKey = Request.Headers["X-Api-Key"].ToString();
+        var result = await _zohoOAuthService.ExecuteCoqlAsync(request?.Query, apiKey);
+        return new ContentResult
+        {
+            Content = result.Body,
+            ContentType = "application/json",
+            StatusCode = result.StatusCode
+        };
+    }
+
     [HttpGet("zoho/cases")]
     public async Task<IActionResult> GetCases()
     {
@@ -324,7 +337,7 @@ public class ZohoController : ControllerBase
                  $"Deliverable Link : <a href='https://crm.zoho.com/crm/org668627929/tab/CustomModule22/{deliverableId}'>ZOho Deliverable Link</a><br/>" +
                  $"Client Message : {deliverableDto.message}<br/>" +
                  $"Approval Status : {status}";
-        await _emailService.SendClientApprovalAsync(status, email_body, deliverableId);
+        await _emailService.SendClientApprovalAsync(status, email_body, deliverableId, deliverableDto.company);
         return Ok(deliverables);
     }
 
@@ -756,4 +769,9 @@ public class ZohoController : ControllerBase
     {
         return Request.Headers.UserAgent.ToString();
     }
+}
+
+public class ZohoCoqlRequest
+{
+    public string? Query { get; set; }
 }

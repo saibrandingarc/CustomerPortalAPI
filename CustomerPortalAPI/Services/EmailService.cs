@@ -647,7 +647,7 @@ namespace CustomerPortalAPI.Services
         //}
 
         // Method to send the ClientApproval via email
-        public async Task SendClientApprovalAsync(string status, string message, string deliverableId, bool isHtml = true)
+        public async Task SendClientApprovalAsync(string status, string message, string deliverableId, string? companyName = null, bool isHtml = true)
         {
             try
             {
@@ -657,11 +657,17 @@ namespace CustomerPortalAPI.Services
                 string GmailUsername = _configuration["emailsendconfig:GmailUsername"];
                 string GmailAppPassword = _configuration["emailsendconfig:GmailAppPassword"];
                 string toEmail = _configuration["emailsendconfig:defaultemail"];
+                var company = string.IsNullOrWhiteSpace(companyName)
+                    ? ""
+                    : companyName.Replace("\r", " ").Replace("\n", " ").Trim();
+                var subject = string.IsNullOrWhiteSpace(company)
+                    ? $"Marketing Content - Client Approval Status - {status}"
+                    : $"Marketing Content - Client Approval Status - {status} - {company}";
                 // Create the email message
                 var mime_message = new MimeMessage();
                 mime_message.From.Add(new MailboxAddress("Mailer", GmailUsername));
                 mime_message.To.Add(MailboxAddress.Parse(toEmail));
-                mime_message.Subject = $"Marketing Content - Client Approval Status - {status}";
+                mime_message.Subject = subject;
 
                 // Set body type (HTML or plain text)
                 mime_message.Body = new TextPart(isHtml ? "html" : "plain") { Text = message };

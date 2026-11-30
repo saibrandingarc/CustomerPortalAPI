@@ -574,6 +574,58 @@ namespace CustomerPortalAPI.Services
             }
         }
 
+        public async Task<(int StatusCode, string Body)> ExecuteCoqlAsync(string? selectQuery, string? apiKey)
+        {
+            var expectedKey = _configuration["Zoho:CoqlApiKey"];
+            if (string.IsNullOrWhiteSpace(expectedKey))
+            {
+                return (503, "{\"message\":\"COQL access is not configured.\"}");
+            }
+
+            if (string.IsNullOrEmpty(apiKey) ||
+                !System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
+                    System.Text.Encoding.UTF8.GetBytes(apiKey),
+                    System.Text.Encoding.UTF8.GetBytes(expectedKey)))
+            {
+                return (401, "{\"message\":\"Unauthorized.\"}");
+            }
+
+            if (string.IsNullOrWhiteSpace(selectQuery))
+            {
+                return (400, "{\"message\":\"Query is required.\"}");
+            }
+
+            if (!selectQuery.TrimStart().StartsWith("select ", StringComparison.OrdinalIgnoreCase))
+            {
+                return (400, "{\"message\":\"Only select queries are allowed.\"}");
+            }
+
+            var accessToken = await GetValidTokenAsync();
+            if (accessToken == "Invalid Token")
+            {
+                return (502, "{\"message\":\"Unable to reach Zoho.\"}");
+            }
+
+            var payload = new { select_query = selectQuery };
+            var request = new HttpRequestMessage(HttpMethod.Post, "https://www.zohoapis.com/crm/v7/coql")
+            {
+                Content = new StringContent(
+                    Newtonsoft.Json.JsonConvert.SerializeObject(payload),
+                    System.Text.Encoding.UTF8,
+                    "application/json")
+            };
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", accessToken);
+
+            var response = await _httpClient.SendAsync(request);
+            var body = await response.Content.ReadAsStringAsync();
+            if (response.StatusCode == System.Net.HttpStatusCode.NoContent)
+            {
+                body = "{\"data\":[]}";
+            }
+
+            return ((int)response.StatusCode, body);
+        }
+
         public async Task<string> GetZohoCasesByCompanyAsync(string companyId)
         {
             var accessToken = await GetValidTokenAsync();
