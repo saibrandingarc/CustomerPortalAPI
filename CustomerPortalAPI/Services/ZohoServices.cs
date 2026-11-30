@@ -1597,7 +1597,10 @@ namespace CustomerPortalAPI.Services
             }
         }
 
-        public async Task<string> UpdateDeliverableCreativeNotesAsync(string deliverableId, string notesEntry)
+        public async Task<string> UpdateDeliverableCreativeNotesAsync(
+            string deliverableId,
+            string notesEntry,
+            string? workflowStatus = null)
         {
             var accessToken = await GetValidTokenAsync();
             if (accessToken == "Invalid Token")
@@ -1632,7 +1635,10 @@ namespace CustomerPortalAPI.Services
                     {
                         new DeliverableModel
                         {
-                            Creative_Notes = updatedNotes
+                            Creative_Notes = updatedNotes,
+                            Status = string.IsNullOrWhiteSpace(workflowStatus) ? null : workflowStatus,
+                            Main_Status = string.IsNullOrWhiteSpace(workflowStatus) ? null : workflowStatus,
+                            Client_Approval_Status = string.IsNullOrWhiteSpace(workflowStatus) ? null : "Approved"
                         }
                     }
                 };
