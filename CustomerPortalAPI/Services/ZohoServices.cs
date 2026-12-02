@@ -1117,7 +1117,13 @@ namespace CustomerPortalAPI.Services
                         return "{\"data\":[]}";
                     }
 
-                    return AddContentFileGoogleUrlToDeliverables(deliverables);
+                    deliverables = AddContentFileGoogleUrlToDeliverables(deliverables);
+                    if (status == "Client Approval")
+                    {
+                        return await AttachDeliverableTimelinesAsync(deliverables, accessToken);
+                    }
+
+                    return deliverables;
                 }
                 catch (HttpRequestException ex)
                 {
@@ -1130,6 +1136,114 @@ namespace CustomerPortalAPI.Services
                     return ex.ToString();
                 }
             }
+        }
+
+        private async Task<string> AttachDeliverableTimelinesAsync(string deliverablesJson, string accessToken)
+        {
+            if (string.IsNullOrWhiteSpace(deliverablesJson))
+            {
+                return deliverablesJson;
+            }
+
+            JObject json;
+            try
+            {
+                json = JObject.Parse(deliverablesJson);
+            }
+            catch (JsonReaderException)
+            {
+                return deliverablesJson;
+            }
+
+            if (json["data"] is not JArray dataArray)
+            {
+                return deliverablesJson;
+            }
+
+            var deliverables = dataArray.OfType<JObject>().ToList();
+            using var gate = new SemaphoreSlim(4);
+            await Task.WhenAll(deliverables.Select(async deliverable =>
+            {
+                var id = deliverable["id"]?.ToString();
+                if (string.IsNullOrWhiteSpace(id))
+                {
+                    deliverable["__timeline"] = new JArray();
+                    return;
+                }
+
+                await gate.WaitAsync();
+                try
+                {
+                    deliverable["__timeline"] = await GetModuleTimelineAsync("Deliverables_V2", id, accessToken);
+                }
+                finally
+                {
+                    gate.Release();
+                }
+            }));
+
+            return json.ToString(Formatting.None);
+        }
+
+        private async Task<JArray> GetModuleTimelineAsync(string module, string recordId, string accessToken)
+        {
+            var combined = new JArray();
+            if (string.IsNullOrWhiteSpace(recordId) || !recordId.All(char.IsDigit))
+            {
+                return combined;
+            }
+
+            string? pageToken = null;
+            var moreRecords = true;
+
+            for (var page = 0; page < 5 && moreRecords; page++)
+            {
+                var url =
+                    $"https://www.zohoapis.com/crm/v8/{module}/{recordId}/__timeline" +
+                    "?sort_by=audited_time&sort_order=desc" +
+                    "&include_inner_details=field_history.field_label,field_history.data_type";
+                if (!string.IsNullOrEmpty(pageToken))
+                {
+                    url += "&page_token=" + Uri.EscapeDataString(pageToken);
+                }
+
+                var request = new HttpRequestMessage(HttpMethod.Get, url)
+                {
+                    Headers = { { "Authorization", $"Bearer {accessToken}" } }
+                };
+
+                var response = await _httpClient.SendAsync(request);
+                if (response.StatusCode == System.Net.HttpStatusCode.NoContent)
+                {
+                    break;
+                }
+
+                var body = await response.Content.ReadAsStringAsync();
+                if (!response.IsSuccessStatusCode)
+                {
+                    _logger.LogError(
+                        "Zoho timeline failed for {Module} {RecordId} with status {Status}.",
+                        module,
+                        recordId,
+                        (int)response.StatusCode);
+                    break;
+                }
+
+                var payload = JObject.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body);
+                if (payload["__timeline"] is JArray entries)
+                {
+                    foreach (var entry in entries)
+                    {
+                        combined.Add(entry);
+                    }
+                }
+
+                var info = payload["info"] as JObject;
+                pageToken = info?["next_page_token"]?.ToString();
+                moreRecords = info?["more_records"]?.Value<bool>() == true && !string.IsNullOrEmpty(pageToken);
+            }
+
+            return combined;
         }
 
         private static string AddContentFileGoogleUrlToDeliverables(
