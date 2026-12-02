@@ -1688,11 +1688,15 @@ namespace CustomerPortalAPI.Services
                     string CurrentStatus = root.GetProperty("data")[0].GetProperty("Status").GetString();
                     string[] workflowStatuses = _contentStatusCatalog.GetByWorkflow(workflow);
                     Console.WriteLine($"Workflow '{workflow}' has {workflowStatuses.Length} statuses");
-                    int statusIndex = Array.IndexOf(workflowStatuses, CurrentStatus);
-                    string updateStatus = workflowStatuses[statusIndex + 1];
-                    if(status=="Approved")
+                    string updateStatus;
+                    if (status == "Approved")
                     {
-                        updateStatus = workflowStatuses[statusIndex + 2];
+                        updateStatus = "CSR Review";
+                    }
+                    else
+                    {
+                        int statusIndex = Array.IndexOf(workflowStatuses, CurrentStatus);
+                        updateStatus = workflowStatuses[statusIndex + 1];
                     }
                     Console.WriteLine($"updated Workflow '{updateStatus}' has {workflowStatuses.Length} statuses");
 
