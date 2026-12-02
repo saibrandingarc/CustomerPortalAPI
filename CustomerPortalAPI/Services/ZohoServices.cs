@@ -1162,7 +1162,7 @@ namespace CustomerPortalAPI.Services
 
             var deliverables = dataArray.OfType<JObject>().ToList();
             using var gate = new SemaphoreSlim(4);
-            await Task.WhenAll(deliverables.Select(async deliverable =>
+            await System.Threading.Tasks.Task.WhenAll(deliverables.Select(async deliverable =>
             {
                 var id = deliverable["id"]?.ToString();
                 if (string.IsNullOrWhiteSpace(id))
