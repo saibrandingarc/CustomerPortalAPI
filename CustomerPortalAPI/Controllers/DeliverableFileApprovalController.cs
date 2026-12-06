@@ -81,7 +81,7 @@ namespace CustomerPortalAPI.Controllers
                     var creativeNotesPayload = BuildCreativeNotesPayload(statusValue, request);
                     var workflowStatus = string.Equals(statusValue, "Approved", StringComparison.OrdinalIgnoreCase)
                         ? "CSR Review"
-                        : null;
+                        : "CSR Review";
                     var zohoResult = await _zohoService.UpdateDeliverableCreativeNotesAsync(
                         deliverableId,
                         creativeNotesPayload,
