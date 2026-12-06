@@ -121,6 +121,11 @@ namespace CustomerPortalAPI.Services
             .Where(u => u.Email == email)
             .FirstOrDefaultAsync();
 
+            if (user == null)
+            {
+                return null;
+            }
+
             // If user not found, return false
             if (user.Auth0Status)
             {
@@ -190,31 +195,54 @@ namespace CustomerPortalAPI.Services
                 CreatedAtUtc = DateTime.UtcNow
             };
 
-            _context.LoginActivities.Add(activity);
-            await _context.SaveChangesAsync();
+            try
+            {
+                _context.LoginActivities.Add(activity);
+                await _context.SaveChangesAsync();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Login activity was not recorded for {email}: {ex.Message}");
+            }
         }
 
         public async Task<int> GetRecentFailedLoginCountAsync(string email, int withinMinutes)
         {
             var fromUtc = DateTime.UtcNow.AddMinutes(-withinMinutes);
 
-            return await _context.LoginActivities
-                .Where(a => a.Email == email
-                    && a.Status == "Failed"
-                    && a.CreatedAtUtc >= fromUtc)
-                .CountAsync();
+            try
+            {
+                return await _context.LoginActivities
+                    .Where(a => a.Email == email
+                        && a.Status == "Failed"
+                        && a.CreatedAtUtc >= fromUtc)
+                    .CountAsync();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Failed login count was not read for {email}: {ex.Message}");
+                return 0;
+            }
         }
 
         public async Task<bool> HasRecentFailureAlertAsync(string email, int withinMinutes)
         {
             var fromUtc = DateTime.UtcNow.AddMinutes(-withinMinutes);
 
-            return await _context.LoginActivities
-                .Where(a => a.Email == email
-                    && a.ActivityType == "FailedLoginAlert"
-                    && a.Status == "Notified"
-                    && a.CreatedAtUtc >= fromUtc)
-                .AnyAsync();
+            try
+            {
+                return await _context.LoginActivities
+                    .Where(a => a.Email == email
+                        && a.ActivityType == "FailedLoginAlert"
+                        && a.Status == "Notified"
+                        && a.CreatedAtUtc >= fromUtc)
+                    .AnyAsync();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Lockout alert lookup failed for {email}: {ex.Message}");
+                return false;
+            }
         }
 
         public async Task<(bool IsLocked, int RetryAfterMinutes)> GetActiveLockoutAsync(string email, int lockoutMinutes)
@@ -227,14 +255,23 @@ namespace CustomerPortalAPI.Services
             var now = DateTime.UtcNow;
             var fromUtc = now.AddMinutes(-lockoutMinutes);
 
-            var lockedAt = await _context.LoginActivities
-                .Where(a => a.Email == email
-                    && a.ActivityType == "AccountLockout"
-                    && a.Status == "Locked"
-                    && a.CreatedAtUtc >= fromUtc)
-                .OrderByDescending(a => a.CreatedAtUtc)
-                .Select(a => (DateTime?)a.CreatedAtUtc)
-                .FirstOrDefaultAsync();
+            DateTime? lockedAt;
+            try
+            {
+                lockedAt = await _context.LoginActivities
+                    .Where(a => a.Email == email
+                        && a.ActivityType == "AccountLockout"
+                        && a.Status == "Locked"
+                        && a.CreatedAtUtc >= fromUtc)
+                    .OrderByDescending(a => a.CreatedAtUtc)
+                    .Select(a => (DateTime?)a.CreatedAtUtc)
+                    .FirstOrDefaultAsync();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Lockout lookup failed for {email}: {ex.Message}");
+                return (false, 0);
+            }
 
             if (lockedAt == null)
             {
