@@ -1798,21 +1798,8 @@ namespace CustomerPortalAPI.Services
 
                     // Navigate to data[0].Client_Notes
                     string clientNotes = root.GetProperty("data")[0].GetProperty("Client_Notes").GetString();
-                    string workflow = root.GetProperty("data")[0].GetProperty("Workflow").GetString();
-                    string CurrentStatus = root.GetProperty("data")[0].GetProperty("Status").GetString();
-                    string[] workflowStatuses = _contentStatusCatalog.GetByWorkflow(workflow);
-                    Console.WriteLine($"Workflow '{workflow}' has {workflowStatuses.Length} statuses");
-                    string updateStatus;
-                    if (status == "Approved")
-                    {
-                        updateStatus = "CSR Review";
-                    }
-                    else
-                    {
-                        int statusIndex = Array.IndexOf(workflowStatuses, CurrentStatus);
-                        updateStatus = workflowStatuses[statusIndex + 1];
-                    }
-                    Console.WriteLine($"updated Workflow '{updateStatus}' has {workflowStatuses.Length} statuses");
+                    string updateStatus = "CSR Review";
+                    Console.WriteLine($"updated Workflow '{updateStatus}'");
 
                     // Safely append date/time and retain existing notes
                     string currentTime = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
